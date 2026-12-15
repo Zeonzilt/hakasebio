@@ -1,22 +1,14 @@
-// Tiny singleton wrapper around the YouTube IFrame API so the music keeps playing
-// from the login screen into the main page (the player is never re-created).
+// MP3 player singleton. Put your file at  public/hakase.mp3
+// The <audio> element lives outside React, so the music keeps playing from the
+// login screen into the main page and across tab changes.
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-declare global {
-  interface Window { YT?: any; onYouTubeIframeAPIReady?: () => void }
-}
+export const MUSIC_SRC = `${import.meta.env.BASE_URL}hakase.mp3`;
 
-export const VIDEO_ID = 'BSp_jbL6Oh4';
-export const WATCH_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
+export interface MusicState { playing: boolean; muted: boolean; blocked: boolean; error: boolean }
 
-export interface MusicState { ready: boolean; playing: boolean; muted: boolean; blocked: boolean }
-
-let state: MusicState = { ready: false, playing: false, muted: false, blocked: false };
+let state: MusicState = { playing: false, muted: false, blocked: false, error: false };
 const listeners = new Set<() => void>();
-let player: any = null;
-let wantPlay = false;
-let initialized = false;
-let blockedTimer = 0;
+let audio: HTMLAudioElement | null = null;
 
 function set(patch: Partial<MusicState>) {
   state = { ...state, ...patch };
@@ -26,65 +18,43 @@ function set(patch: Partial<MusicState>) {
 export const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getState = () => state;
 
-function loadApi(): Promise<void> {
-  return new Promise(resolve => {
-    if (window.YT?.Player) { resolve(); return; }
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(); };
-    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-      const s = document.createElement('script');
-      s.src = 'https://www.youtube.com/iframe_api';
-      s.async = true;
-      document.head.appendChild(s);
-    }
-  });
+export function getAudio(): HTMLAudioElement {
+  if (!audio) {
+    audio = new Audio(MUSIC_SRC);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.addEventListener('play', () => set({ playing: true, blocked: false }));
+    audio.addEventListener('pause', () => set({ playing: false }));
+    audio.addEventListener('volumechange', () => set({ muted: audio!.muted }));
+    audio.addEventListener('error', () => set({ error: true, playing: false }));
+    audio.addEventListener('loadeddata', () => set({ error: false }));
+  }
+  return audio;
 }
 
-/** Call once with a container element that React does not manage children of. */
-export function initMusic(container: HTMLElement) {
-  if (initialized) return;
-  initialized = true;
-  loadApi().then(() => {
-    const mount = document.createElement('div'); // YT replaces this node with the iframe
-    container.appendChild(mount);
-    player = new window.YT.Player(mount, {
-      videoId: VIDEO_ID,
-      width: '100%',
-      height: '100%',
-      playerVars: { autoplay: 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, disablekb: 1 },
-      events: {
-        onReady: () => {
-          set({ ready: true, muted: !!player.isMuted?.() });
-          if (wantPlay) player.playVideo();
-        },
-        onStateChange: (e: { data: number }) => {
-          if (e.data === 1) { window.clearTimeout(blockedTimer); set({ playing: true, blocked: false }); }
-          else if (e.data === 0) { player.seekTo(0); player.playVideo(); } // loop
-          else if (e.data === 2 || e.data === 5 || e.data === -1) set({ playing: false });
-        },
-      },
-    });
-  });
-}
-
+/** Call from a click/tap handler (PRESS START). Browsers only allow sound after a gesture. */
 export function playMusic() {
-  wantPlay = true;
-  if (player && state.ready) player.playVideo();
-  // If the browser refuses to autoplay, tell the dock to prompt a tap.
-  window.clearTimeout(blockedTimer);
-  blockedTimer = window.setTimeout(() => { if (wantPlay && !state.playing) set({ blocked: true }); }, 2500);
+  getAudio()
+    .play()
+    .catch((err: unknown) => {
+      if ((err as DOMException)?.name === 'NotAllowedError') set({ blocked: true });
+    });
 }
 
-export function pauseMusic() { wantPlay = false; player?.pauseVideo?.(); }
+/** Try on page load. Works only if the browser already trusts the site; fails silently otherwise. */
+export function tryAutoplay() {
+  getAudio().play().catch(() => {});
+}
+
+export function pauseMusic() { getAudio().pause(); }
 
 export function stopMusic() {
-  wantPlay = false;
-  player?.stopVideo?.();
-  set({ playing: false, blocked: false });
+  const a = getAudio();
+  a.pause();
+  a.currentTime = 0;
 }
 
 export function toggleMute() {
-  if (!player) return;
-  if (player.isMuted()) { player.unMute(); set({ muted: false }); }
-  else { player.mute(); set({ muted: true }); }
+  const a = getAudio();
+  a.muted = !a.muted;
 }

@@ -7,6 +7,7 @@ import SocialLink from './components/SocialLink';
 import Profile3D from './components/Profile3D';
 import DonationMenu from './components/DonationMenu';
 import MusicDock from './components/MusicDock';
+import StatusPanel from './components/StatusPanel';
 import cutinImg from './img/hakase-cutin.png';
 import faceImg from './img/hakase-face.png';
 
@@ -27,12 +28,13 @@ const stats = [
   { label: 'HORROR FANATIC', value: 99 },
 ];
 
-type Tab = 'about' | 'links' | 'support';
+type Tab = 'about' | 'links' | 'support' | 'merch';
 
 const menu: { id: Tab; label: string; desc: string; kicker: string; title: string }[] = [
-  { id: 'about', label: 'Tentang Saya', desc: 'View Profile / Check Stats', kicker: 'PROFILE // 01', title: 'Tentang Saya' },
-  { id: 'links', label: 'Media Social', desc: 'Connect / Social Links', kicker: 'CONNECT // 02', title: 'Media Social' },
-  { id: 'support', label: 'Support Saya', desc: 'Support the Creator', kicker: 'SUPPORT // 03', title: 'Support Saya' },
+  { id: 'about', label: 'ABOUT ME', desc: 'View Profile / Check Stats', kicker: 'PROFILE // 01', title: 'ABOUT ME' },
+  { id: 'links', label: 'LINKS', desc: 'Connect / Social Links', kicker: 'CONNECT // 02', title: 'SOCIAL LINKS' },
+  { id: 'support', label: 'SUPPORT', desc: 'Support the Creator', kicker: 'SUPPORT // 03', title: 'SUPPORT CREATOR' },
+  { id: 'merch', label: 'MERCHANDISE', desc: 'Merch / Coming Soon', kicker: 'SHOP // 04', title: 'MERCHANDISE' },
 ];
 
 // Last two letters get the red accent, like "ABO|UT" in the P3R menu
@@ -156,6 +158,7 @@ export default function App() {
           <div ref={stageRef}>
             {tab === 'about' && (
               <>
+                <StatusPanel />
                 <div className="p3-card">
                   <div className="p3-about">
                     <div>
@@ -201,6 +204,20 @@ export default function App() {
                   {'>'} Every support fuels more content_
                 </p>
               </>
+            )}
+
+            {tab === 'merch' && (
+              <div className="p3-card">
+                <div className="p3-soon">
+                  <div className="p3-soon__big">COMING SOON</div>
+                  <p className="p3-body" style={{ marginTop: 22 }}>Merchandise will be available soon. Stay tuned!</p>
+                  <div className="p3-soon__grid" aria-hidden="true">
+                    {[1, 2, 3].map(n => (
+                      <div className="p3-soon__tile" key={n}>?<span className="p3-chip">LOCKED</span></div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
